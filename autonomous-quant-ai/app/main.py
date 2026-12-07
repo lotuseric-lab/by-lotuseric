@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 import pandas as pd
 
 from backtesting.engine import BacktestConfig, run_backtest
+from backtesting.signals import ema_crossover_signals
 
 from app.agents.roles import public_agent_catalog
 from app.core.config import settings
@@ -114,5 +115,44 @@ async def run_historical_backtest(request: BacktestRequest) -> dict[str, object]
             bars_per_year=request.bars_per_year,
         )
         return run_backtest(frame, request.signals, config).to_dict()
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class EMABacktestRequest(BaseModel):
+    candles: list[BacktestCandle] = Field(min_length=3, max_length=5000)
+    fast_period: int = Field(default=9, ge=2, le=200)
+    slow_period: int = Field(default=21, ge=3, le=500)
+    initial_equity: float = Field(default=1000.0, gt=0)
+    position_fraction: float = Field(default=0.10, gt=0, le=1)
+    leverage: float = Field(default=1.0, gt=0, le=5)
+    fee_bps_per_side: float = Field(default=5.0, ge=0)
+    slippage_bps_per_side: float = Field(default=2.0, ge=0)
+    bars_per_year: int = Field(default=365 * 24 * 12, gt=0)
+
+
+@app.post("/api/v1/backtest/ema-crossover")
+async def run_ema_crossover_backtest(request: EMABacktestRequest) -> dict[str, object]:
+    """Research-only EMA baseline; it does not submit orders or imply profitability."""
+    if request.fast_period >= request.slow_period:
+        raise HTTPException(status_code=422, detail="fast_period must be smaller than slow_period.")
+    try:
+        frame = pd.DataFrame([candle.model_dump() for candle in request.candles])
+        signals = ema_crossover_signals(
+            frame, fast_period=request.fast_period, slow_period=request.slow_period
+        )
+        config = BacktestConfig(
+            initial_equity=request.initial_equity,
+            position_fraction=request.position_fraction,
+            leverage=request.leverage,
+            fee_bps_per_side=request.fee_bps_per_side,
+            slippage_bps_per_side=request.slippage_bps_per_side,
+            bars_per_year=request.bars_per_year,
+        )
+        result = run_backtest(frame, signals, config).to_dict()
+        result["strategy"] = "ema_crossover_baseline"
+        result["fast_period"] = request.fast_period
+        result["slow_period"] = request.slow_period
+        return result
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
