@@ -101,3 +101,10 @@ Important omissions: perpetual funding payments, exchange-specific contract mult
 `POST /api/v1/research/discover-ema` evaluates a small, caller-supplied EMA parameter grid. It ranks candidates on an earlier chronological training segment and evaluates the selected candidate once on a later holdout segment. The grid is capped at 50 valid parameter pairs. It does not promote candidates, write to the strategy registry, or place orders.
 
 This is an initial research harness, not the complete autonomous AI strategy-evolution system. A single holdout can still be overfit through repeated experimentation. Proper nested walk-forward evaluation, funding and contract modelling, statistical significance, and independent review are still required before a candidate can pass the project's validation policy.
+
+
+## Multi-factor indicator research signals
+
+`POST /api/v1/research/multi-factor-signals` produces deterministic long/short/flat research signals from closed OHLCV candles using EMA trend, RSI, Stochastic %K/%D, ATR percentage, and a prior-volume average. Defaults are EMA 9/21, RSI 14, Stochastic 9/3 (with %D 3), ATR 14, and volume lookback 20. The volume baseline is shifted by one candle so the current candle's volume is compared with earlier observations only.
+
+The endpoint returns signals and counts only. It does not backtest, approve, or execute them. Use the next-open backtest engine for simulation. Funding, contract multipliers, liquidation, and walk-forward robustness remain outstanding. A research signal is not a trade instruction.
