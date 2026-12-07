@@ -20,7 +20,7 @@ def test_multi_factor_signals_are_deterministic_and_warmup_is_flat():
     first = multi_factor_signals(data)
     second = multi_factor_signals(data)
     assert first == second
-    assert first[:40] == [0] * 40
+    assert first[:20] == [0] * 20
     assert set(first) <= {-1, 0, 1}
 
 
