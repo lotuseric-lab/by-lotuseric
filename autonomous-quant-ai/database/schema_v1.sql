@@ -1,6 +1,6 @@
 -- PROPOSAL ONLY: review before applying to Supabase.
--- All tables are namespaced aq_ to avoid collisions with existing LOTUSERIC data.
--- This migration is intentionally NOT executed by the bootstrap.
+-- Namespaced aq_ tables avoid collisions with existing LOTUSERIC data.
+-- This file is not executed automatically. RLS is enabled; no client policies are granted.
 
 create table if not exists public.aq_strategy_hypotheses (
     id uuid primary key default gen_random_uuid(),
@@ -56,6 +56,12 @@ create table if not exists public.aq_agent_runs (
     output_summary jsonb not null default '{}'::jsonb,
     created_at timestamptz not null default now()
 );
+
+alter table public.aq_strategy_hypotheses enable row level security;
+alter table public.aq_strategy_versions enable row level security;
+alter table public.aq_validation_runs enable row level security;
+alter table public.aq_demo_trade_journal enable row level security;
+alter table public.aq_agent_runs enable row level security;
 
 create index if not exists aq_strategy_versions_status_idx
     on public.aq_strategy_versions(status);
