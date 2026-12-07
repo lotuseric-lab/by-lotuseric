@@ -6,6 +6,7 @@ import pandas as pd
 
 from backtesting.engine import BacktestConfig, run_backtest
 from backtesting.signals import ema_crossover_signals
+from backtesting.discovery import discover_ema_candidate
 
 from app.agents.roles import public_agent_catalog
 from app.core.config import settings
@@ -154,5 +155,43 @@ async def run_ema_crossover_backtest(request: EMABacktestRequest) -> dict[str, o
         result["fast_period"] = request.fast_period
         result["slow_period"] = request.slow_period
         return result
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class DiscoveryRequest(BaseModel):
+    candles: list[BacktestCandle] = Field(min_length=60, max_length=5000)
+    fast_periods: list[int] = Field(default_factory=lambda: [5, 7, 9, 12], min_length=1, max_length=10)
+    slow_periods: list[int] = Field(default_factory=lambda: [18, 21, 26, 34], min_length=1, max_length=10)
+    train_fraction: float = Field(default=0.70, ge=0.50, le=0.85)
+    initial_equity: float = Field(default=1000.0, gt=0)
+    position_fraction: float = Field(default=0.10, gt=0, le=1)
+    leverage: float = Field(default=1.0, gt=0, le=5)
+    fee_bps_per_side: float = Field(default=5.0, ge=0)
+    slippage_bps_per_side: float = Field(default=2.0, ge=0)
+    bars_per_year: int = Field(default=365 * 24 * 12, gt=0)
+
+
+@app.post("/api/v1/research/discover-ema")
+async def discover_ema_strategy(request: DiscoveryRequest) -> dict[str, object]:
+    """Research-only bounded parameter search; it cannot approve or execute strategies."""
+    try:
+        frame = pd.DataFrame([candle.model_dump() for candle in request.candles])
+        config = BacktestConfig(
+            initial_equity=request.initial_equity,
+            position_fraction=request.position_fraction,
+            leverage=request.leverage,
+            fee_bps_per_side=request.fee_bps_per_side,
+            slippage_bps_per_side=request.slippage_bps_per_side,
+            bars_per_year=request.bars_per_year,
+        )
+        report = discover_ema_candidate(
+            frame,
+            fast_periods=tuple(request.fast_periods),
+            slow_periods=tuple(request.slow_periods),
+            train_fraction=request.train_fraction,
+            config=config,
+        )
+        return report.to_dict()
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
