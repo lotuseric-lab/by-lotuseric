@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from math import sqrt
+from math import isfinite, sqrt
 from typing import Sequence
 
 import numpy as np
@@ -102,6 +102,9 @@ def run_backtest(
     Fees and slippage are charged on both entry and exit. Funding is not
     modelled and must be added before treating perpetual results as complete.
     """
+    numeric_config = (config.initial_equity, config.position_fraction, config.leverage, config.fee_bps_per_side, config.slippage_bps_per_side)
+    if not all(isfinite(value) for value in numeric_config):
+        raise ValueError("Backtest configuration values must be finite.")
     if config.initial_equity <= 0:
         raise ValueError("Initial equity must be positive.")
     if not 0 < config.position_fraction <= 1:
