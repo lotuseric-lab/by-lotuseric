@@ -95,3 +95,9 @@ The first deterministic simulator is in `backtesting/engine.py`.
 - `POST /api/v1/backtest/ema-crossover` runs a simple EMA 9/21 research baseline; it is an example, not a claim of profitability.
 
 Important omissions: perpetual funding payments, exchange-specific contract multipliers, liquidation/margin mechanics, partial fills, order-book impact, and borrow/availability constraints are not yet modelled. Do not interpret the simulator as a production execution replica. A signal vector is supplied by the caller; strategy generation is a separate next phase.
+
+## Bounded strategy discovery (research only)
+
+`POST /api/v1/research/discover-ema` evaluates a small, caller-supplied EMA parameter grid. It ranks candidates on an earlier chronological training segment and evaluates the selected candidate once on a later holdout segment. The grid is capped at 50 valid parameter pairs. It does not promote candidates, write to the strategy registry, or place orders.
+
+This is an initial research harness, not the complete autonomous AI strategy-evolution system. A single holdout can still be overfit through repeated experimentation. Proper nested walk-forward evaluation, funding and contract modelling, statistical significance, and independent review are still required before a candidate can pass the project's validation policy.
