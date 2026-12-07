@@ -49,9 +49,9 @@ async def agents() -> list[dict[str, object]]:
 
 
 @app.get("/api/v1/market/instruments")
-async def instruments(limit: int = Query(default=100, ge=1, le=100)) -> list[dict[str, object]]:
+async def instruments() -> list[dict[str, object]]:
     try:
-        return await market_data.instruments(limit=limit)
+        return await market_data.instruments()
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"OKX market data unavailable: {exc}") from exc
 
