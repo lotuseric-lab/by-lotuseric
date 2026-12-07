@@ -81,3 +81,16 @@ These are initial guardrails, not proof that a strategy is safe. Order submissio
 7. Only after explicit approval, implement OKX Demo order execution.
 
 Never put API secrets in source files, prompts, logs, or GitHub commits.
+
+## Historical backtesting engine
+
+The first deterministic simulator is in `backtesting/engine.py`.
+
+- Signals are observed at candle close and can execute no earlier than the next candle open.
+- One position is held at a time; a contrary or flat signal closes the current position.
+- Entry and exit fees and slippage are charged.
+- OHLC consistency, unique increasing timestamps, positive finite prices, and signal values are validated.
+- Reports include equity curve, net return, max drawdown, annualized Sharpe, trade count, win rate, profit factor, and fees.
+- `POST /api/v1/backtest/run` accepts a bounded candle and signal payload for offline simulation.
+
+Important omissions: perpetual funding payments, exchange-specific contract multipliers, liquidation/margin mechanics, partial fills, order-book impact, and borrow/availability constraints are not yet modelled. Do not interpret the simulator as a production execution replica. A signal vector is supplied by the caller; strategy generation is a separate next phase.
