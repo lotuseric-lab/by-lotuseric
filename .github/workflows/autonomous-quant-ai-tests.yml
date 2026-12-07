@@ -35,3 +35,5 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: python -m pytest -q
+
+# Keep this workflow versioned with the backtest milestone.
