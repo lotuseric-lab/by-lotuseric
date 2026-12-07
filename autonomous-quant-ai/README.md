@@ -92,5 +92,6 @@ The first deterministic simulator is in `backtesting/engine.py`.
 - OHLC consistency, unique increasing timestamps, positive finite prices, and signal values are validated.
 - Reports include equity curve, net return, max drawdown, annualized Sharpe, trade count, win rate, profit factor, and fees.
 - `POST /api/v1/backtest/run` accepts a bounded candle and signal payload for offline simulation.
+- `POST /api/v1/backtest/ema-crossover` runs a simple EMA 9/21 research baseline; it is an example, not a claim of profitability.
 
 Important omissions: perpetual funding payments, exchange-specific contract multipliers, liquidation/margin mechanics, partial fills, order-book impact, and borrow/availability constraints are not yet modelled. Do not interpret the simulator as a production execution replica. A signal vector is supplied by the caller; strategy generation is a separate next phase.
