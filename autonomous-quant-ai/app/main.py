@@ -1,6 +1,10 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
+import pandas as pd
+
+from backtesting.engine import BacktestConfig, run_backtest
 
 from app.agents.roles import public_agent_catalog
 from app.core.config import settings
@@ -73,3 +77,42 @@ async def candles(
 @app.get("/api/v1/strategies")
 async def strategies() -> list[dict[str, object]]:
     return registry.list()
+
+
+class BacktestCandle(BaseModel):
+    timestamp: str
+    open: float = Field(gt=0)
+    high: float = Field(gt=0)
+    low: float = Field(gt=0)
+    close: float = Field(gt=0)
+
+
+class BacktestRequest(BaseModel):
+    candles: list[BacktestCandle] = Field(min_length=3, max_length=5000)
+    signals: list[int] = Field(min_length=3, max_length=5000)
+    initial_equity: float = Field(default=1000.0, gt=0)
+    position_fraction: float = Field(default=0.10, gt=0, le=1)
+    leverage: float = Field(default=1.0, gt=0, le=5)
+    fee_bps_per_side: float = Field(default=5.0, ge=0)
+    slippage_bps_per_side: float = Field(default=2.0, ge=0)
+    bars_per_year: int = Field(default=365 * 24 * 12, gt=0)
+
+
+@app.post("/api/v1/backtest/run")
+async def run_historical_backtest(request: BacktestRequest) -> dict[str, object]:
+    """Run an offline simulation; this endpoint cannot submit exchange orders."""
+    if len(request.candles) != len(request.signals):
+        raise HTTPException(status_code=422, detail="One signal is required for each candle.")
+    try:
+        frame = pd.DataFrame([candle.model_dump() for candle in request.candles])
+        config = BacktestConfig(
+            initial_equity=request.initial_equity,
+            position_fraction=request.position_fraction,
+            leverage=request.leverage,
+            fee_bps_per_side=request.fee_bps_per_side,
+            slippage_bps_per_side=request.slippage_bps_per_side,
+            bars_per_year=request.bars_per_year,
+        )
+        return run_backtest(frame, request.signals, config).to_dict()
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
