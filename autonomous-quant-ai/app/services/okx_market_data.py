@@ -21,20 +21,18 @@ class OKXPublicMarketData:
             raise RuntimeError(f"OKX API error: {payload.get('code')} {payload.get('msg')}")
         return payload
 
-    async def instruments(self, *, limit: int = 100) -> list[dict[str, Any]]:
-        safe_limit = max(1, min(limit, settings.max_instruments_per_request))
-        payload = await self._get(
-            "/api/v5/public/instruments",
-            {"instType": "SWAP"},
-        )
-        instruments = payload.get("data", [])
+    async def instruments(self) -> list[dict[str, Any]]:
+        """Return every live USDT-settled perpetual swap returned by OKX."""
+        payload = await self._get("/api/v5/public/instruments", {"instType": "SWAP"})
         return [
-            item for item in instruments
+            item for item in payload.get("data", [])
             if item.get("settleCcy") == "USDT"
             and item.get("state") == "live"
-        ][:safe_limit]
+            and str(item.get("instId", "")).endswith("-USDT-SWAP")
+        ]
 
     async def candles(self, inst_id: str, *, bar: str = "5m", limit: int = 100) -> list[list[str]]:
+        """Return confirmed candles oldest-first; exclude the forming candle."""
         if not inst_id.endswith("-USDT-SWAP"):
             raise ValueError("Only USDT-margined perpetual swap instruments are allowed.")
         safe_limit = max(1, min(limit, 300))
@@ -42,4 +40,6 @@ class OKXPublicMarketData:
             "/api/v5/market/candles",
             {"instId": inst_id, "bar": bar, "limit": str(safe_limit)},
         )
-        return payload.get("data", [])
+        newest_first = payload.get("data", [])
+        confirmed = [row for row in newest_first if len(row) > 8 and row[8] == "1"]
+        return list(reversed(confirmed))
