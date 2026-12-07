@@ -195,3 +195,53 @@ async def discover_ema_strategy(request: DiscoveryRequest) -> dict[str, object]:
         return report.to_dict()
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+from backtesting.multi_factor import multi_factor_signals
+
+
+class MultiFactorResearchRequest(BaseModel):
+    candles: list[BacktestCandle] = Field(min_length=100, max_length=5000)
+    volumes: list[float] = Field(min_length=100, max_length=5000)
+    fast_ema: int = Field(default=9, ge=2, le=200)
+    slow_ema: int = Field(default=21, ge=3, le=500)
+    rsi_period: int = Field(default=14, ge=2, le=100)
+    stoch_period: int = Field(default=9, ge=2, le=100)
+    stoch_smooth: int = Field(default=3, ge=2, le=20)
+    atr_period: int = Field(default=14, ge=2, le=100)
+    volume_period: int = Field(default=20, ge=2, le=200)
+    min_atr_pct: float = Field(default=0.0012, ge=0, le=0.2)
+    min_volume_ratio: float = Field(default=0.80, ge=0, le=20)
+
+
+@app.post("/api/v1/research/multi-factor-signals")
+async def research_multi_factor_signals(request: MultiFactorResearchRequest) -> dict[str, object]:
+    """Return deterministic closed-candle research signals; never submits orders."""
+    if len(request.candles) != len(request.volumes):
+        raise HTTPException(status_code=422, detail="One volume value is required for each candle.")
+    try:
+        frame = pd.DataFrame([candle.model_dump() for candle in request.candles])
+        frame["volume"] = request.volumes
+        signals = multi_factor_signals(
+            frame,
+            fast_ema=request.fast_ema,
+            slow_ema=request.slow_ema,
+            rsi_period=request.rsi_period,
+            stoch_period=request.stoch_period,
+            stoch_smooth=request.stoch_smooth,
+            atr_period=request.atr_period,
+            volume_period=request.volume_period,
+            min_atr_pct=request.min_atr_pct,
+            min_volume_ratio=request.min_volume_ratio,
+        )
+        return {
+            "strategy": "ema_rsi_stochastic_atr_volume_research",
+            "signal_count": len(signals),
+            "long_count": signals.count(1),
+            "short_count": signals.count(-1),
+            "flat_count": signals.count(0),
+            "signals": signals,
+            "execution": "disabled; signals use closed candles and require next-open simulation",
+        }
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
