@@ -7,20 +7,23 @@ An isolated research and paper/demo-trading workspace inside the existing `by-lo
 - Default mode: `paper`
 - Live trading: hard-disabled in this bootstrap
 - Exchange: OKX USDT-margined perpetual swaps only
+- Market universe: all live USDT-settled SWAP instruments returned by OKX
+- Candle feed: confirmed candles only, returned oldest-first
 - Order placement: not implemented in this phase
-- AI agents: role contracts only; no autonomous code execution
-- Supabase: schema is namespaced with `aq_` prefixes and is not applied automatically
+- AI agents: bounded role contracts only; no autonomous code execution
+- Supabase: namespaced schema proposal only; not applied automatically
 
 This is a foundation, not a profitable or production-ready trading system.
 
 ## Architecture
 
-- `app/core`: configuration and non-bypassable safety checks
+- `app/core`: configuration, fail-closed safety, deterministic pre-trade risk policy
 - `app/services/okx_market_data.py`: public, read-only OKX market-data client
 - `app/services/strategy_registry.py`: local strategy metadata registry
 - `app/agents/roles.py`: six agent role contracts
-- `database/schema_v1.sql`: proposed isolated Supabase schema
-- `tests/`: safety and API tests
+- `validation/gates.py`: seven deterministic validation gates
+- `database/schema_v1.sql`: proposed isolated Supabase schema with RLS enabled
+- `tests/`: safety, risk, and validation tests
 
 ## Run in GitHub Codespaces
 
@@ -30,6 +33,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+pytest -q
 uvicorn app.main:app --host 0.0.0.0 --port 8002 --reload
 ```
 
@@ -44,14 +48,36 @@ Open port 8002 in Codespaces. The existing application and its port are not chan
 - `GET /api/v1/market/candles/{inst_id}`
 - `GET /api/v1/strategies`
 
+## Validation gates
+
+1. No look-ahead: feature timestamps cannot exceed decision timestamps.
+2. At least 100 completed trades.
+3. Positive net return after doubling fees and slippage.
+4. Unseen-sample Sharpe of at least 0.5.
+5. At least five profitable windows out of six walk-forward windows.
+6. t-statistic greater than 3.
+7. Deflated Sharpe probability of at least 0.95.
+
+The gate evaluator consumes evidence; it does not yet generate backtests or calculate all statistical evidence itself. Those engines are subsequent implementation work.
+
+## Risk defaults
+
+- Maximum order notional: 25 USDT
+- Maximum leverage: 5x
+- Maximum trades per UTC day: 4
+- Daily loss stop: 2%
+- Emergency kill switch blocks all orders
+
+These are initial guardrails, not proof that a strategy is safe. Order submission is disabled.
+
 ## Next phases
 
-1. Verify the environment and public OKX market data.
-2. Add durable data ingestion and namespaced Supabase migrations.
+1. Verify the environment and public OKX market data in Codespaces.
+2. Add durable data ingestion and reviewed namespaced Supabase migrations.
 3. Implement deterministic backtesting and cost models.
-4. Implement the seven validation gates.
+4. Connect backtest outputs to the seven validation gates.
 5. Add human-reviewed AI research workflows.
-6. Add paper trading.
+6. Add paper trading and operational monitoring.
 7. Only after explicit approval, implement OKX Demo order execution.
 
 Never put API secrets in source files, prompts, logs, or GitHub commits.
