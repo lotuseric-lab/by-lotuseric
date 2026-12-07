@@ -42,7 +42,7 @@ class BacktestResult:
     annualized_sharpe: float
     trade_count: int
     win_rate: float
-    profit_factor: float
+    profit_factor: float | None
     total_fees: float
     equity_curve: tuple[float, ...]
     trades: tuple[CompletedTrade, ...]
@@ -193,7 +193,7 @@ def run_backtest(
     wins = [trade.net_pnl for trade in trades if trade.net_pnl > 0]
     losses = [-trade.net_pnl for trade in trades if trade.net_pnl < 0]
     gross_losses = sum(losses)
-    profit_factor = sum(wins) / gross_losses if gross_losses else (float("inf") if wins else 0.0)
+    profit_factor = sum(wins) / gross_losses if gross_losses else (None if wins else 0.0)
     final_equity = float(curve[-1])
     return BacktestResult(
         initial_equity=config.initial_equity,
