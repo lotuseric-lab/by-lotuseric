@@ -206,7 +206,7 @@ def run_backtest(
         annualized_sharpe=sharpe,
         trade_count=len(trades),
         win_rate=sum(1 for trade in trades if trade.net_pnl > 0) / len(trades) if trades else 0.0,
-        profit_factor=float(profit_factor),
+        profit_factor=profit_factor,
         total_fees=total_fees,
         equity_curve=tuple(float(value) for value in curve),
         trades=tuple(trades),
